@@ -137,6 +137,18 @@ export function Storefront({
   const hasPaymentFlow = (batch: Batch) =>
     batch.requirePayment !== false && Number(batch.price) > 0;
 
+  const toMs = (val: unknown): number => {
+    if (typeof val === 'string') {
+      const ms = Date.parse(val);
+      return Number.isFinite(ms) ? ms : 0;
+    }
+    if (val && typeof val === 'object' && 'seconds' in val) {
+      const sec = Number((val as { seconds?: number }).seconds || 0);
+      return Number.isFinite(sec) ? sec * 1000 : 0;
+    }
+    return 0;
+  };
+
   const theme = THEME_ACCENT[settings.glowTheme] || THEME_ACCENT.amber;
   const activeBatches = useMemo(
     () =>
@@ -146,7 +158,9 @@ export function Storefront({
           const aDirect = hasPaymentFlow(a) ? 1 : 0;
           const bDirect = hasPaymentFlow(b) ? 1 : 0;
           if (aDirect !== bDirect) return aDirect - bDirect;
-          return (Number(a.displayOrder) || 0) - (Number(b.displayOrder) || 0);
+          const orderDiff = (Number(a.displayOrder) || 0) - (Number(b.displayOrder) || 0);
+          if (orderDiff !== 0) return orderDiff;
+          return (toMs(b.updatedAt) || toMs(b.createdAt)) - (toMs(a.updatedAt) || toMs(a.createdAt));
         }),
     [batches],
   );

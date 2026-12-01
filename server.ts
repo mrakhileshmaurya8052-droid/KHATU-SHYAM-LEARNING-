@@ -211,6 +211,7 @@ const AUTHORIZED_HOST_SUFFIXES = [
   '.web.app',
   '.firebaseapp.com',
   '.googleusercontent.com',
+  '.usercontent.goog',
 ];
 
 let runtimeCustomHosts: string[] = [];

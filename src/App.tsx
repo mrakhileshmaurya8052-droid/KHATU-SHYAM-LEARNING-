@@ -3,6 +3,7 @@ import {
   getRedirectResult,
   onAuthStateChanged,
   signInWithPopup,
+  signInWithRedirect,
   signOut,
   User,
 } from 'firebase/auth';
@@ -79,10 +80,26 @@ function normalizeSettingsData(data?: Partial<SiteSettings> | null): SiteSetting
   };
 }
 
+function getItemTimeMs(val: unknown): number {
+  if (typeof val === 'string') {
+    const ms = Date.parse(val);
+    return Number.isFinite(ms) ? ms : 0;
+  }
+  if (val && typeof val === 'object' && 'seconds' in val) {
+    const sec = Number((val as { seconds?: number }).seconds || 0);
+    return Number.isFinite(sec) ? sec * 1000 : 0;
+  }
+  return 0;
+}
+
 function sortBatches(list: Batch[]): Batch[] {
-  return [...list].sort(
-    (a, b) => (Number(a.displayOrder) || 0) - (Number(b.displayOrder) || 0),
-  );
+  return [...list].sort((a, b) => {
+    const orderDiff = (Number(a.displayOrder) || 0) - (Number(b.displayOrder) || 0);
+    if (orderDiff !== 0) return orderDiff;
+    const bTime = getItemTimeMs(b.updatedAt) || getItemTimeMs(b.createdAt);
+    const aTime = getItemTimeMs(a.updatedAt) || getItemTimeMs(a.createdAt);
+    return bTime - aTime;
+  });
 }
 
 function sortOffers(list: Offer[]): Offer[] {
@@ -150,15 +167,40 @@ function AppContent() {
   useEffect(() => {
     void getRedirectResult(auth)
       .then((res) => {
-        if (res?.user) setAuthError('');
+        let pendingTs = 0;
+        try {
+          pendingTs = Number(sessionStorage.getItem('ksl_auth_redirect_ts') || 0);
+          sessionStorage.removeItem('ksl_auth_redirect_ts');
+        } catch {
+          // ignore
+        }
+        if (res?.user) {
+          setAuthError('');
+        } else if (pendingTs > 0 && Date.now() - pendingTs < 120_000 && !auth.currentUser) {
+          setAuthError(
+            'Google redirect returned without session in this in-app browser. Open /ksl-admin-872 directly inside the standalone Chrome app and allow Cookies & Pop-ups.',
+          );
+        }
       })
       .catch((err) => {
+        try {
+          sessionStorage.removeItem('ksl_auth_redirect_ts');
+        } catch {
+          // ignore
+        }
         const msg = err instanceof Error ? err.message : 'Google Sign-In redirect failed.';
         setAuthError(msg);
       });
     const unsub = onAuthStateChanged(auth, (currentUser) => {
       setUser(currentUser);
-      if (currentUser) setAuthError('');
+      if (currentUser) {
+        try {
+          sessionStorage.removeItem('ksl_auth_redirect_ts');
+        } catch {
+          // ignore
+        }
+        setAuthError('');
+      }
     });
     return () => unsub();
   }, []);
@@ -277,18 +319,18 @@ function AppContent() {
       if (!active) return;
       if (idb.batches.length > 0 || idb.offers.length > 0 || idb.settings) {
         const currentLocal = readCachedCatalog();
-        const mergedBatches = [...idb.batches];
+        const mergedBatches = [...currentLocal.batches];
         const seenB = new Set(mergedBatches.map((b) => b.id));
-        for (const cb of currentLocal.batches) {
-          if (!seenB.has(cb.id)) mergedBatches.push(cb);
+        for (const ib of idb.batches) {
+          if (ib?.id && !seenB.has(ib.id)) mergedBatches.push(ib);
         }
-        const mergedOffers = [...idb.offers];
+        const mergedOffers = [...currentLocal.offers];
         const seenO = new Set(mergedOffers.map((o) => o.id));
-        for (const co of currentLocal.offers) {
-          if (!seenO.has(co.id)) mergedOffers.push(co);
+        for (const io of idb.offers) {
+          if (io?.id && !seenO.has(io.id)) mergedOffers.push(io);
         }
         applyCatalogSnapshot({
-          settings: idb.settings ?? currentLocal.settings,
+          settings: currentLocal.settings ?? idb.settings,
           batches: mergedBatches.length > 0 ? mergedBatches : undefined,
           offers: mergedOffers.length > 0 ? mergedOffers : undefined,
         });
@@ -518,13 +560,38 @@ function AppContent() {
       const code = (err as { code?: string })?.code || '';
       const elapsedMs = Date.now() - startedAt;
       const inIframe = typeof window !== 'undefined' && window.self !== window.top;
+      const shouldTryRedirect =
+        !inIframe &&
+        (code === 'auth/popup-blocked' ||
+          code === 'auth/operation-not-supported-in-this-environment' ||
+          ((code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') &&
+            elapsedMs < 2000));
+
+      if (shouldTryRedirect) {
+        let lastAttempt = 0;
+        try {
+          lastAttempt = Number(sessionStorage.getItem('ksl_auth_redirect_ts') || 0);
+        } catch {
+          lastAttempt = 0;
+        }
+        if (!lastAttempt || Date.now() - lastAttempt > 30_000) {
+          try {
+            sessionStorage.setItem('ksl_auth_redirect_ts', String(Date.now()));
+          } catch {
+            // ignore
+          }
+          await signInWithRedirect(auth, googleProvider);
+          return;
+        }
+      }
+
       const msg =
         inIframe
           ? 'Google login popup was blocked inside preview frame. Tap "Open Admin in Chrome Tab" to connect.'
           : code === 'auth/popup-blocked'
             ? 'Browser blocked the Google Sign-In popup. In Chrome tap the address bar icon (or ⋮ → Site settings) → Permissions → Pop-ups and redirects → Allow, then try again.'
             : code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request'
-              ? elapsedMs < 1800
+              ? elapsedMs < 2000
                 ? 'Popup auto-closed immediately (about:blank). You are inside an in-app Custom Tab (top-left X icon). Close it, open the Chrome app directly, and open /ksl-admin-872 there.'
                 : 'Sign-in popup closed before finishing. Open in full Chrome (not an in-app browser) and allow Pop-ups and redirects.'
               : code === 'auth/operation-not-supported-in-this-environment'

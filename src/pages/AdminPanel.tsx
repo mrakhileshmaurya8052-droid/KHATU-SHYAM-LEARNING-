@@ -115,7 +115,7 @@ const EMPTY_BATCH_FORM: BatchFormState = {
   plan2Price: '59',
   plan3Label: 'Lifetime',
   plan3Price: '69',
-  displayOrder: '1',
+  displayOrder: '0',
 };
 
 export function AdminPanel({
@@ -162,7 +162,7 @@ export function AdminPanel({
   const [connectingSync, setConnectingSync] = useState(false);
   const [pushingToVercel, setPushingToVercel] = useState(false);
 
-  const [activeTab, setActiveTab] = useState<AdminTab>('overview');
+  const [activeTab, setActiveTab] = useState<AdminTab>('batches');
   const [serverOrders, setServerOrders] = useState<Order[]>([]);
   const [firestoreOrders, setFirestoreOrders] = useState<Order[]>([]);
   const [firestoreSynced, setFirestoreSynced] = useState<boolean>(true);
@@ -950,6 +950,20 @@ export function AdminPanel({
 
     const existingBatch = batches.find((b) => b.id === batchId);
 
+    const autoThumbnailUrl =
+      batchForm.thumbnailUrl.trim() ||
+      generateHdThumbnailDataUrl({
+        headline: trimmedTitle.slice(0, 140),
+        kicker: 'VERIFIED BATCH',
+        tagline: settingsForm.brandName || 'KHATU SHYAM LEARNING',
+        instructor: '',
+        price: numericPrice,
+        aspectRatio: batchForm.thumbnailAspect,
+        glowAccent: batchForm.glowAccent,
+        styleVariant: thumbStyle,
+        brandName: settingsForm.brandName,
+      });
+
     const nextBatchPayload: Batch = {
       id: batchId,
       title: trimmedTitle.slice(0, 140),
@@ -959,7 +973,7 @@ export function AdminPanel({
       instructor: '',
       price: numericPrice,
       originalPrice: Math.max(0, Number(batchForm.originalPrice) || 0),
-      thumbnailUrl: batchForm.thumbnailUrl,
+      thumbnailUrl: autoThumbnailUrl,
       thumbnailSize: batchForm.thumbnailSize,
       thumbnailAspect: batchForm.thumbnailAspect,
       glowAccent: batchForm.glowAccent,
@@ -973,9 +987,11 @@ export function AdminPanel({
       plan2Price: numericPlan2Price,
       plan3Label: (batchForm.plan3Label.trim() || 'Lifetime').slice(0, 40),
       plan3Price: numericPlan3Price,
-      displayOrder: Math.max(0, Number(batchForm.displayOrder) || 1),
+      displayOrder: Math.max(0, Number(batchForm.displayOrder) || 0),
+      updatedAt: new Date().toISOString(),
     };
 
+    const wasEditing = Boolean(editingId);
     const safeTargetUrl = trimmedTargetUrl.slice(0, 1000);
     const safeInstructions = batchForm.accessInstructions.trim().slice(0, 1000);
 
@@ -991,17 +1007,25 @@ export function AdminPanel({
           accessInstructions: safeInstructions,
         }),
       });
-      const data = (await res.json().catch(() => ({}))) as {
-        ok?: boolean;
-        error?: string;
-        batches?: Batch[];
-      };
-      if (res.status === 401) {
+      const contentType = res.headers.get('content-type') || '';
+      const hasBackendApi = res.status !== 404 && contentType.includes('application/json');
+      const data = hasBackendApi
+        ? ((await res.json().catch(() => ({}))) as {
+            ok?: boolean;
+            error?: string;
+            batches?: Batch[];
+          })
+        : { ok: false };
+      if (hasBackendApi && res.status === 401) {
         handleSessionExpired();
         return;
       }
-      if (!res.ok || !data.ok) {
+      if (hasBackendApi && (!res.ok || !data.ok)) {
         setErrorMessage(data.error || `Could not publish batch (HTTP ${res.status}).`);
+        return;
+      }
+      if (!hasBackendApi && (!user || !isDbAdmin)) {
+        setErrorMessage(`Connect Google Sync (${BOOTSTRAPPED_ADMIN_EMAIL}) first to publish batches.`);
         return;
       }
 
@@ -1060,7 +1084,7 @@ export function AdminPanel({
           });
           await bw.commit();
           showToast(
-            editingId
+            wasEditing
               ? 'Batch updated LIVE on App & khatushyamlearning.vercel.app!'
               : 'Batch published LIVE on App & khatushyamlearning.vercel.app!',
           );
@@ -1069,7 +1093,9 @@ export function AdminPanel({
         }
       } else {
         showToast(
-          'Saved locally! Click "Connect Vercel Sync" above to push this batch live to khatushyamlearning.vercel.app.',
+          wasEditing
+            ? 'Batch updated in App! Open View Storefront to check it live.'
+            : 'Batch added to App! Open View Storefront to check it live.',
         );
       }
     } catch {
@@ -1087,17 +1113,25 @@ export function AdminPanel({
         credentials: 'same-origin',
         headers: adminHeaders(false),
       });
-      const data = (await res.json().catch(() => ({}))) as {
-        ok?: boolean;
-        error?: string;
-        batches?: Batch[];
-      };
-      if (res.status === 401) {
+      const contentType = res.headers.get('content-type') || '';
+      const hasBackendApi = res.status !== 404 && contentType.includes('application/json');
+      const data = hasBackendApi
+        ? ((await res.json().catch(() => ({}))) as {
+            ok?: boolean;
+            error?: string;
+            batches?: Batch[];
+          })
+        : { ok: false };
+      if (hasBackendApi && res.status === 401) {
         handleSessionExpired();
         return;
       }
-      if (!res.ok || !data.ok) {
+      if (hasBackendApi && (!res.ok || !data.ok)) {
         setErrorMessage(data.error || 'Could not delete batch.');
+        return;
+      }
+      if (!hasBackendApi && (!user || !isDbAdmin)) {
+        setErrorMessage(`Connect Google Sync (${BOOTSTRAPPED_ADMIN_EMAIL}) first to delete batches.`);
         return;
       }
 
@@ -1163,17 +1197,25 @@ export function AdminPanel({
         headers: adminHeaders(),
         body: JSON.stringify({ offer: nextOffer }),
       });
-      const data = (await res.json().catch(() => ({}))) as {
-        ok?: boolean;
-        error?: string;
-        offers?: Offer[];
-      };
-      if (res.status === 401) {
+      const contentType = res.headers.get('content-type') || '';
+      const hasBackendApi = res.status !== 404 && contentType.includes('application/json');
+      const data = hasBackendApi
+        ? ((await res.json().catch(() => ({}))) as {
+            ok?: boolean;
+            error?: string;
+            offers?: Offer[];
+          })
+        : { ok: false };
+      if (hasBackendApi && res.status === 401) {
         handleSessionExpired();
         return;
       }
-      if (!res.ok || !data.ok) {
+      if (hasBackendApi && (!res.ok || !data.ok)) {
         setErrorMessage(data.error || 'Could not publish offer.');
+        return;
+      }
+      if (!hasBackendApi && (!user || !isDbAdmin)) {
+        setErrorMessage(`Connect Google Sync (${BOOTSTRAPPED_ADMIN_EMAIL}) first to publish offers.`);
         return;
       }
 
@@ -1233,13 +1275,25 @@ export function AdminPanel({
         credentials: 'same-origin',
         headers: adminHeaders(false),
       });
-      const data = (await res.json().catch(() => ({}))) as {
-        ok?: boolean;
-        error?: string;
-        offers?: Offer[];
-      };
-      if (!res.ok || !data.ok) {
+      const contentType = res.headers.get('content-type') || '';
+      const hasBackendApi = res.status !== 404 && contentType.includes('application/json');
+      const data = hasBackendApi
+        ? ((await res.json().catch(() => ({}))) as {
+            ok?: boolean;
+            error?: string;
+            offers?: Offer[];
+          })
+        : { ok: false };
+      if (hasBackendApi && res.status === 401) {
+        handleSessionExpired();
+        return;
+      }
+      if (hasBackendApi && (!res.ok || !data.ok)) {
         setErrorMessage(data.error || 'Could not delete offer.');
+        return;
+      }
+      if (!hasBackendApi && (!user || !isDbAdmin)) {
+        setErrorMessage(`Connect Google Sync (${BOOTSTRAPPED_ADMIN_EMAIL}) first to delete offers.`);
         return;
       }
 
@@ -1481,17 +1535,25 @@ export function AdminPanel({
         headers: adminHeaders(),
         body: JSON.stringify({ settings: savedSettings }),
       });
-      const data = (await res.json().catch(() => ({}))) as {
-        ok?: boolean;
-        error?: string;
-        settings?: SiteSettings;
-      };
-      if (res.status === 401) {
+      const contentType = res.headers.get('content-type') || '';
+      const hasBackendApi = res.status !== 404 && contentType.includes('application/json');
+      const data = hasBackendApi
+        ? ((await res.json().catch(() => ({}))) as {
+            ok?: boolean;
+            error?: string;
+            settings?: SiteSettings;
+          })
+        : { ok: false };
+      if (hasBackendApi && res.status === 401) {
         handleSessionExpired();
         return;
       }
-      if (!res.ok || !data.ok) {
+      if (hasBackendApi && (!res.ok || !data.ok)) {
         setErrorMessage(data.error || 'Could not save settings.');
+        return;
+      }
+      if (!hasBackendApi && (!user || !isDbAdmin)) {
+        setErrorMessage(`Connect Google Sync (${BOOTSTRAPPED_ADMIN_EMAIL}) first to save settings.`);
         return;
       }
 
@@ -2409,37 +2471,18 @@ export function AdminPanel({
                 </div>
               )}
               {statusMessage && (
-                <div className="p-3 rounded-xl bg-emerald-500/15 border border-lime-400/55 text-xs font-semibold text-lime-200 flex items-center gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-lime-300 shrink-0" />
-                  <span>{statusMessage}</span>
-                </div>
-              )}
-
-              {(!user || !isDbAdmin) && (
-                <div className="p-3.5 rounded-2xl bg-amber-400/12 border border-amber-300/45 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <p className="text-[11px] text-amber-100 leading-relaxed">
-                    Tap <span className="font-bold">Connect Google Sync</span> to open the Google Sign-In popup in Chrome and choose <span className="font-mono font-bold">{BOOTSTRAPPED_ADMIN_EMAIL}</span> (no email/request comes to Gmail inbox). If popup is blocked, tap <span className="font-bold">Open in Full Tab</span> or <span className="font-bold">⋮ → Open in Chrome</span>.
-                  </p>
-                  <div className="flex flex-wrap items-center gap-2 shrink-0">
-                    <a
-                      href={typeof window !== 'undefined' ? window.location.href : '/ksl-admin-872'}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border border-cyan-300/45 bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-200 text-xs font-bold"
-                    >
-                      <ExternalLink className="w-3.5 h-3.5" />
-                      Open in Full Tab
-                    </a>
-                    <button
-                      type="button"
-                      disabled={connectingSync}
-                      onClick={() => void handleConnectVercelSync()}
-                      className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-amber-300 to-lime-300 text-zinc-950 text-xs font-extrabold cursor-pointer disabled:opacity-60"
-                    >
-                      <Globe className="w-3.5 h-3.5" />
-                      {connectingSync ? 'Connecting...' : 'Connect Google Sync'}
-                    </button>
+                <div className="p-3 rounded-xl bg-emerald-500/15 border border-lime-400/55 text-xs font-semibold text-lime-200 flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <CheckCircle2 className="w-4 h-4 text-lime-300 shrink-0" />
+                    <span>{statusMessage}</span>
                   </div>
+                  <button
+                    type="button"
+                    onClick={onBackToStorefront}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-lime-300 text-zinc-950 text-[11px] font-extrabold hover:brightness-105 cursor-pointer"
+                  >
+                    <ExternalLink className="w-3 h-3" /> View in App
+                  </button>
                 </div>
               )}
 
@@ -2521,7 +2564,12 @@ export function AdminPanel({
                     const aDirect = a.requirePayment === false || a.price === 0 ? 0 : 1;
                     const bDirect = b.requirePayment === false || b.price === 0 ? 0 : 1;
                     if (aDirect !== bDirect) return aDirect - bDirect;
-                    return (Number(a.displayOrder) || 0) - (Number(b.displayOrder) || 0);
+                    const orderDiff = (Number(a.displayOrder) || 0) - (Number(b.displayOrder) || 0);
+                    if (orderDiff !== 0) return orderDiff;
+                    return (
+                      (toTimestampMs(b.updatedAt) || toTimestampMs(b.createdAt)) -
+                      (toTimestampMs(a.updatedAt) || toTimestampMs(a.createdAt))
+                    );
                   })
                   .map((b) => (
                   <div
