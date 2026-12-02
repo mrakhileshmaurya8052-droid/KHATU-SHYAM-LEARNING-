@@ -8,8 +8,6 @@ import {
   KeyRound,
   Loader2,
   Lock,
-  MessageCircle,
-  Rocket,
   Search,
   Send,
   ShieldCheck,
@@ -79,8 +77,8 @@ export function Storefront({
   const [searchQuery, setSearchQuery] = useState('');
   const [activeBatchModal, setActiveBatchModal] = useState<Batch | null>(null);
   const [showMyAccessModal, setShowMyAccessModal] = useState(false);
-  const [showOfferDetails, setShowOfferDetails] = useState(false);
-  const [telegramCount, setTelegramCount] = useState<number>(703);
+  const [showOfferDetails, setShowOfferDetails] = useState(true);
+  const [telegramCount, setTelegramCount] = useState<number>(731);
   const [openingFreeBatchId, setOpeningFreeBatchId] = useState<string | null>(null);
   const [freeOpenError, setFreeOpenError] = useState('');
   const [launcherState, setLauncherState] = useState<{
@@ -306,196 +304,141 @@ export function Storefront({
 
       {/* Main Content */}
       <main id="top" className="flex-1 relative z-10">
-        {/* Ultra-Dark Neon Hero & Quick Action Stack */}
+        {/* Top Brand, Quick Actions, Limited Offer & Telegram */}
         <section className="relative border-b border-white/10">
-          <div className="max-w-3xl mx-auto px-4 sm:px-6 pt-8 pb-9 space-y-6">
-            {/* Brand Header */}
-            <div className="text-center space-y-3">
-              <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full ultra-glow-topbar">
-                <span className="font-display text-xs sm:text-sm font-extrabold tracking-wide bg-gradient-to-r from-pink-200 via-white to-lime-200 bg-clip-text text-transparent">
-                  {settings.brandName}
-                </span>
-                {settings.showCheckmark && (
-                  <VerifiedMark theme={settings.glowTheme} size="sm" />
-                )}
-              </div>
-
-              <h1 className="font-display text-2xl sm:text-4xl font-extrabold tracking-tight text-white leading-tight">
-                {settings.heroTitle}
-              </h1>
-              {settings.heroSubtitle && (
-                <p className="text-xs sm:text-sm text-zinc-300 max-w-xl mx-auto leading-relaxed">
-                  {settings.heroSubtitle}
-                </p>
+          <div className="max-w-xl mx-auto px-4 sm:px-6 pt-5 pb-6 flex flex-col items-center space-y-3.5">
+            {/* 1. Brand Header Pill */}
+            <div className="relative inline-flex items-center justify-center gap-2.5 px-6 py-2.5 rounded-full ultra-glow-topbar overflow-hidden">
+              <span className="pointer-events-none absolute inset-x-6 top-0 h-[1.5px] bg-gradient-to-r from-pink-400 via-white to-lime-300 opacity-85" />
+              <span className="font-display text-sm sm:text-base font-extrabold tracking-wide text-white uppercase">
+                {settings.brandName}
+              </span>
+              {settings.showCheckmark && (
+                <VerifiedMark theme={settings.glowTheme} size="sm" />
               )}
             </div>
 
-            {/* Clean Neon Action Buttons & Search Stack */}
-            <div className="max-w-md mx-auto space-y-3">
-              {/* 1. Explore Live Batches */}
-              <a
-                href="#batches"
-                className="group w-full flex items-center justify-between gap-3 px-4 py-3 rounded-2xl bg-gradient-to-r from-pink-400 via-amber-300 to-lime-300 hover:brightness-105 text-zinc-950 font-extrabold shadow-[0_0_30px_-4px_rgba(244,114,182,0.55)] transition-all active:scale-[0.99]"
-              >
-                <div className="flex items-center gap-3 min-w-0">
-                  <div className="w-9 h-9 rounded-xl bg-zinc-950/15 flex items-center justify-center shrink-0">
-                    <Rocket className="w-5 h-5 text-zinc-950" />
-                  </div>
-                  <span className="font-display text-sm sm:text-base font-extrabold truncate">
-                    Explore Live Batches
+            {/* 2. Explore Live Batches */}
+            <a
+              href="#batches"
+              className="inline-flex items-center justify-center gap-2 px-7 py-3 rounded-2xl bg-gradient-to-r from-pink-300 via-amber-200 to-lime-300 hover:brightness-105 text-zinc-950 font-display text-sm font-extrabold shadow-[0_0_28px_-4px_rgba(244,114,182,0.55)] transition-all active:scale-[0.99]"
+            >
+              <span>Explore Live Batches</span>
+              <ArrowRight className="w-4 h-4 shrink-0" />
+            </a>
+
+            {/* 3. My Batch Access */}
+            <button
+              type="button"
+              onClick={() => setShowMyAccessModal(true)}
+              className="inline-flex items-center justify-center px-6 py-2.5 rounded-2xl hd-glass-surface border border-lime-400/40 hover:border-pink-300/70 text-white font-display text-sm font-bold shadow-[0_0_22px_-8px_rgba(74,222,128,0.35)] transition-all active:scale-[0.99] cursor-pointer"
+            >
+              My Batch Access
+            </button>
+
+            {/* 4. Limited Offer Pill + Active Offer Cards */}
+            {settings.popupEnabled && (
+              <div className="w-full flex flex-col items-center space-y-3 pt-1">
+                <button
+                  type="button"
+                  onClick={() => setShowOfferDetails((prev) => !prev)}
+                  className="inline-flex items-center justify-center gap-2 px-5 py-2 rounded-full bg-[#090B14] border border-amber-300/50 hover:border-amber-200 text-amber-100 shadow-[0_0_26px_-6px_rgba(251,191,36,0.45)] transition-all active:scale-[0.99] cursor-pointer"
+                >
+                  <Flame className="w-4 h-4 text-amber-300 shrink-0" />
+                  <span className="font-display text-xs sm:text-sm font-bold">
+                    {settings.popupCtaText || 'Limited Offer'}
                   </span>
-                </div>
-                <ArrowRight className="w-5 h-5 shrink-0 transition-transform group-hover:translate-x-0.5" />
-              </a>
+                </button>
 
-              {/* 2. My Batch Access */}
-              <button
-                type="button"
-                onClick={() => setShowMyAccessModal(true)}
-                className="group w-full flex items-center justify-between gap-3 px-4 py-3 rounded-2xl hd-glass-surface border border-pink-300/40 hover:border-pink-300/75 text-white shadow-[0_0_24px_-8px_rgba(244,114,182,0.38)] transition-all active:scale-[0.99] cursor-pointer"
-              >
-                <div className="flex items-center gap-3 min-w-0">
-                  <div className="w-9 h-9 rounded-xl bg-pink-500/15 border border-pink-300/40 flex items-center justify-center shrink-0">
-                    <KeyRound className="w-4 h-4 text-pink-300" />
-                  </div>
-                  <span className="font-display text-sm sm:text-base font-bold truncate">
-                    My Batch Access
-                  </span>
-                </div>
-                <ArrowRight className="w-4 h-4 text-pink-200 shrink-0 transition-transform group-hover:translate-x-0.5" />
-              </button>
-
-              {/* 3. Limited Offer Toggle + Drawer */}
-              {settings.popupEnabled && (
-                <div className="space-y-2.5">
-                  <button
-                    type="button"
-                    onClick={() => setShowOfferDetails((prev) => !prev)}
-                    className="group w-full flex items-center justify-between gap-3 px-4 py-3 rounded-2xl hd-glass-surface border border-amber-300/45 hover:border-amber-300/80 text-white shadow-[0_0_24px_-8px_rgba(251,191,36,0.35)] transition-all active:scale-[0.99] cursor-pointer"
-                  >
-                    <div className="flex items-center gap-3 min-w-0">
-                      <div className="w-9 h-9 rounded-xl bg-amber-400/15 border border-amber-300/40 flex items-center justify-center shrink-0">
-                        <Flame className="w-4 h-4 text-amber-300" />
-                      </div>
-                      <span className="font-display text-sm sm:text-base font-bold text-amber-200 truncate">
-                        {settings.popupCtaText || 'Limited Offer'}
-                      </span>
-                    </div>
-                    <ArrowRight
-                      className={`w-4 h-4 text-amber-200 shrink-0 transition-transform ${
-                        showOfferDetails ? 'rotate-90' : 'group-hover:translate-x-0.5'
-                      }`}
-                    />
-                  </button>
-
-                  {showOfferDetails && activeOffers.length > 0 && (
-                    <div className="space-y-2 pt-0.5">
-                      {activeOffers.map((offer) => (
-                        <div
-                          key={offer.id}
-                          className="relative px-4 py-3 rounded-2xl bg-[#0B0D18] border border-amber-300/40 shadow-[0_0_24px_-8px_rgba(251,191,36,0.3)] overflow-hidden"
-                        >
-                          <div className="flex items-center justify-between gap-3">
-                            <div className="flex items-center gap-2.5 min-w-0">
-                              <Tag className="w-4 h-4 text-pink-300 shrink-0" />
-                              <div className="min-w-0">
-                                <p className="text-xs sm:text-sm font-bold text-white truncate">
-                                  {offer.title}
-                                </p>
-                                {offer.description && (
-                                  <p className="text-[11px] text-zinc-300 mt-0.5 leading-snug">
-                                    {offer.description}
-                                  </p>
-                                )}
-                              </div>
-                            </div>
-                            {offer.badge && (
-                              <span className="px-2.5 py-1 rounded-lg bg-gradient-to-r from-pink-300 via-amber-200 to-lime-300 text-zinc-950 text-[11px] font-extrabold shrink-0">
-                                {offer.badge}
-                              </span>
+                {showOfferDetails && activeOffers.length > 0 && (
+                  <div className="w-full space-y-2.5">
+                    {activeOffers.map((offer) => (
+                      <div
+                        key={offer.id}
+                        className="w-full px-4 py-3 rounded-2xl bg-[#070911] border border-amber-300/45 shadow-[0_0_22px_-8px_rgba(251,191,36,0.32)] flex items-center justify-between gap-3"
+                      >
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <Tag className="w-4 h-4 text-amber-300 shrink-0" />
+                          <div className="min-w-0">
+                            <p className="text-xs sm:text-sm font-bold text-white truncate">
+                              {offer.title}
+                            </p>
+                            {offer.description && (
+                              <p className="text-[11px] text-zinc-300 mt-0.5 leading-snug">
+                                {offer.description}
+                              </p>
                             )}
                           </div>
                         </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              )}
-
-              {/* 4. Join Our Telegram */}
-              <button
-                type="button"
-                onClick={() => setCommunityModalChannel('telegram')}
-                className="group w-full flex items-center justify-between gap-3 px-4 py-3 rounded-2xl bg-gradient-to-r from-sky-500/20 via-cyan-500/15 to-blue-600/20 border border-cyan-300/55 hover:border-cyan-200 shadow-[0_0_26px_-8px_rgba(56,189,248,0.5)] transition-all active:scale-[0.99] cursor-pointer text-left"
-              >
-                <div className="flex items-center gap-3 min-w-0">
-                  <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-sky-400 to-cyan-300 text-zinc-950 flex items-center justify-center shrink-0 shadow-[0_0_16px_rgba(56,189,248,0.65)]">
-                    <Send className="w-4 h-4 -translate-x-0.5" />
+                        {offer.badge && (
+                          <span className="px-3 py-1 rounded-xl bg-gradient-to-r from-pink-300 via-rose-300 to-amber-200 text-zinc-950 text-[11px] font-extrabold shrink-0">
+                            {offer.badge}
+                          </span>
+                        )}
+                      </div>
+                    ))}
                   </div>
-                  <div className="min-w-0">
-                    <p className="font-display text-sm sm:text-base font-extrabold text-white truncate">
-                      Join Our Telegram
-                    </p>
-                    <div className="inline-flex items-center gap-1.5">
-                      <span className="w-2 h-2 rounded-full bg-lime-400 shadow-[0_0_8px_#4ADE80] shrink-0" />
-                      <span className="text-[11px] font-mono font-bold tracking-wider text-cyan-200 tabular-nums">
-                        {telegramCount.toLocaleString('en-IN')} JOINED
-                      </span>
-                    </div>
-                  </div>
-                </div>
-                <ArrowRight className="w-4 h-4 text-cyan-200 shrink-0 transition-transform group-hover:translate-x-0.5" />
-              </button>
-
-              {/* 5. Join Our WhatsApp */}
-              <button
-                type="button"
-                onClick={() => setCommunityModalChannel('whatsapp')}
-                className="group w-full flex items-center justify-between gap-3 px-4 py-3 rounded-2xl bg-gradient-to-r from-emerald-500/20 via-lime-400/15 to-green-600/20 border border-lime-300/55 hover:border-lime-200 shadow-[0_0_26px_-8px_rgba(74,222,128,0.5)] transition-all active:scale-[0.99] cursor-pointer text-left"
-              >
-                <div className="flex items-center gap-3 min-w-0">
-                  <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-lime-300 to-emerald-400 text-zinc-950 flex items-center justify-center shrink-0 shadow-[0_0_16px_rgba(74,222,128,0.65)]">
-                    <MessageCircle className="w-4 h-4" />
-                  </div>
-                  <div className="min-w-0">
-                    <p className="font-display text-sm sm:text-base font-extrabold text-white truncate">
-                      Join Our WhatsApp
-                    </p>
-                    <p className="text-[11px] font-mono font-bold tracking-wider text-lime-300">
-                      OFFICIAL CHANNEL
-                    </p>
-                  </div>
-                </div>
-                <ArrowRight className="w-4 h-4 text-lime-200 shrink-0 transition-transform group-hover:translate-x-0.5" />
-              </button>
-
-              {/* 6. Search Batch Name */}
-              <div className="flex items-center rounded-2xl bg-[#070911] border border-pink-300/40 focus-within:border-lime-300 shadow-[0_0_22px_-8px_rgba(244,114,182,0.3)] transition-all px-3.5 py-2.5">
-                <Search className="w-4 h-4 text-pink-300 shrink-0" />
-                <input
-                  type="text"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Search batch name..."
-                  className="w-full px-2.5 bg-transparent text-xs sm:text-sm font-medium text-white placeholder:text-zinc-400 focus:outline-none"
-                />
-                {searchQuery && (
-                  <button
-                    type="button"
-                    onClick={() => setSearchQuery('')}
-                    aria-label="Clear search"
-                    className="p-1 text-zinc-400 hover:text-white cursor-pointer shrink-0"
-                  >
-                    <X className="w-4 h-4" />
-                  </button>
                 )}
               </div>
-            </div>
+            )}
+
+            {/* 5. Join Our Telegram Card */}
+            <button
+              type="button"
+              onClick={() => setCommunityModalChannel('telegram')}
+              className="group relative w-full flex items-center justify-between gap-3 px-4 py-3.5 rounded-2xl hd-glass-surface border border-pink-300/45 hover:border-cyan-300/75 shadow-[0_0_28px_-8px_rgba(244,114,182,0.38)] transition-all active:scale-[0.99] cursor-pointer text-left overflow-hidden"
+            >
+              <span className="pointer-events-none absolute inset-x-4 top-0 h-[1.5px] bg-gradient-to-r from-pink-400 via-white to-lime-300 opacity-85" />
+              <div className="flex items-center gap-3.5 min-w-0">
+                <div className="w-11 h-11 rounded-full bg-cyan-500/10 border border-cyan-300/60 flex items-center justify-center shrink-0 shadow-[0_0_18px_rgba(56,189,248,0.4)]">
+                  <Send className="w-5 h-5 text-cyan-300 -translate-x-0.5" />
+                </div>
+                <div className="min-w-0 space-y-0.5">
+                  <p className="font-display text-sm sm:text-base font-extrabold text-white truncate">
+                    Join Our Telegram
+                  </p>
+                  <div className="inline-flex items-center gap-2">
+                    <span className="w-2.5 h-2.5 rounded-full bg-lime-400 shadow-[0_0_8px_#4ADE80] shrink-0" />
+                    <span className="text-[11px] font-mono font-bold tracking-wider text-zinc-200 tabular-nums">
+                      {telegramCount.toLocaleString('en-IN')} JOINED
+                    </span>
+                  </div>
+                </div>
+              </div>
+              <div className="w-10 h-10 rounded-full bg-white/[0.06] border border-white/15 flex items-center justify-center shrink-0 group-hover:border-pink-300/60 transition-colors">
+                <ArrowRight className="w-4 h-4 text-zinc-200 transition-transform group-hover:translate-x-0.5" />
+              </div>
+            </button>
           </div>
         </section>
 
         {/* Batches Catalog Section */}
-        <section id="batches" className="max-w-7xl mx-auto px-4 sm:px-6 py-10 space-y-8">
+        <section id="batches" className="max-w-7xl mx-auto px-4 sm:px-6 pt-5 pb-10 space-y-6">
+          {/* 6. Search Batch Name */}
+          <div className="max-w-xl mx-auto">
+            <div className="relative flex items-center rounded-2xl bg-[#070911] border border-pink-300/40 focus-within:border-lime-300 shadow-[0_0_24px_-8px_rgba(244,114,182,0.32)] transition-all px-4 py-3 overflow-hidden">
+              <span className="pointer-events-none absolute inset-x-6 top-0 h-[1.5px] bg-gradient-to-r from-pink-400 via-white to-lime-300 opacity-75" />
+              <Search className="w-4 h-4 text-lime-300 shrink-0" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search batch name..."
+                className="w-full px-3 bg-transparent text-xs sm:text-sm font-medium text-white placeholder:text-zinc-400 focus:outline-none"
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery('')}
+                  aria-label="Clear search"
+                  className="p-1 text-zinc-400 hover:text-white cursor-pointer shrink-0"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              )}
+            </div>
+          </div>
+
           {freeOpenError && (
             <div className="p-3.5 rounded-2xl bg-rose-500/15 border border-rose-400/50 text-xs font-semibold text-rose-200 flex items-center justify-between gap-3">
               <span>{freeOpenError}</span>

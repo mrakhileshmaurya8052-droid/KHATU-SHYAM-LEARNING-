@@ -1157,12 +1157,12 @@ export function AdminPanel({
         try {
           await deleteDoc(doc(db, 'batches', batchId, 'private', 'access'));
           await deleteDoc(doc(db, 'batches', batchId));
-          showToast('Batch deleted LIVE from App & khatushyamlearning.vercel.app.');
+          showToast('Batch deleted LIVE from App & Firebase!');
         } catch (err) {
           setErrorMessage(logFirestoreError(err, OperationType.DELETE, `batches/${batchId}`));
         }
       } else {
-        showToast('Deleted locally. Click "Connect Vercel Sync" above to delete from khatushyamlearning.vercel.app.');
+        showToast('Batch deleted from App!');
       }
     } catch {
       setErrorMessage('Server connection error while deleting batch.');
@@ -1228,6 +1228,7 @@ export function AdminPanel({
             : [...offers, nextOffer],
         settings,
       });
+      const wasEditingOffer = Boolean(editingOfferId);
       setOfferForm({
         title: '',
         badge: 'LIMITED',
@@ -1250,15 +1251,19 @@ export function AdminPanel({
             updatedAt: serverTimestamp(),
           });
           showToast(
-            editingOfferId
-              ? 'Offer updated LIVE on App & khatushyamlearning.vercel.app!'
-              : 'Limited Offer published LIVE on App & khatushyamlearning.vercel.app!',
+            wasEditingOffer
+              ? 'Offer updated LIVE on App & Firebase!'
+              : 'Limited Offer published LIVE on App & Firebase!',
           );
         } catch (err) {
           setErrorMessage(logFirestoreError(err, OperationType.WRITE, `offers/${offerId}`));
         }
       } else {
-        showToast('Offer saved locally. Click "Connect Vercel Sync" above to push live to khatushyamlearning.vercel.app.');
+        showToast(
+          wasEditingOffer
+            ? 'Offer updated in App!'
+            : 'Limited Offer published in App!',
+        );
       }
     } catch {
       setErrorMessage('Server connection error while saving offer.');
@@ -1316,12 +1321,12 @@ export function AdminPanel({
       if (user && isDbAdmin) {
         try {
           await deleteDoc(doc(db, 'offers', offerId));
-          showToast('Offer deleted LIVE from App & khatushyamlearning.vercel.app.');
+          showToast('Offer deleted LIVE from App & Firebase!');
         } catch (err) {
           setErrorMessage(logFirestoreError(err, OperationType.DELETE, `offers/${offerId}`));
         }
       } else {
-        showToast('Offer deleted locally. Click "Connect Vercel Sync" above to delete from khatushyamlearning.vercel.app.');
+        showToast('Offer deleted from App!');
       }
     } catch {
       setErrorMessage('Server connection error while deleting offer.');
@@ -1366,17 +1371,21 @@ export function AdminPanel({
           unlockedInstructions: finalInstructions,
         }),
       });
-      const data = (await res.json().catch(() => ({}))) as {
-        ok?: boolean;
-        error?: string;
-        order?: Order;
-        orders?: Order[];
-      };
-      if (res.status === 401) {
+      const contentType = res.headers.get('content-type') || '';
+      const hasBackendApi = res.status !== 404 && contentType.includes('application/json');
+      const data = hasBackendApi
+        ? ((await res.json().catch(() => ({}))) as {
+            ok?: boolean;
+            error?: string;
+            order?: Order;
+            orders?: Order[];
+          })
+        : { ok: false };
+      if (hasBackendApi && res.status === 401) {
         handleSessionExpired();
         return;
       }
-      if (res.ok && data.ok) {
+      if (hasBackendApi && res.ok && data.ok) {
         if (Array.isArray(data.orders)) {
           setServerOrders(data.orders);
         } else if (data.order) {
@@ -1394,12 +1403,12 @@ export function AdminPanel({
             unlockedInstructions: (data.order?.unlockedInstructions || finalInstructions).slice(0, 1000),
             updatedAt: serverTimestamp(),
           });
-          showToast(`Approved ${order.studentName} LIVE on App & khatushyamlearning.vercel.app!`);
+          showToast(`Approved ${order.studentName} LIVE on App & Firebase!`);
         } catch (err) {
           setErrorMessage(logFirestoreError(err, OperationType.UPDATE, `orders/${order.id}`));
         }
-      } else if (res.ok && data.ok) {
-        showToast(`Approved ${order.studentName} locally. Connect Vercel Sync above to approve on Vercel.`);
+      } else if (hasBackendApi && res.ok && data.ok) {
+        showToast(`Approved ${order.studentName}! Student can now open their batch in App.`);
       } else {
         setErrorMessage(data.error || 'Could not approve order.');
       }
@@ -1420,17 +1429,21 @@ export function AdminPanel({
         headers: adminHeaders(),
         body: JSON.stringify({ status: 'rejected', adminNote, order }),
       });
-      const data = (await res.json().catch(() => ({}))) as {
-        ok?: boolean;
-        error?: string;
-        order?: Order;
-        orders?: Order[];
-      };
-      if (res.status === 401) {
+      const contentType = res.headers.get('content-type') || '';
+      const hasBackendApi = res.status !== 404 && contentType.includes('application/json');
+      const data = hasBackendApi
+        ? ((await res.json().catch(() => ({}))) as {
+            ok?: boolean;
+            error?: string;
+            order?: Order;
+            orders?: Order[];
+          })
+        : { ok: false };
+      if (hasBackendApi && res.status === 401) {
         handleSessionExpired();
         return;
       }
-      if (res.ok && data.ok) {
+      if (hasBackendApi && res.ok && data.ok) {
         if (Array.isArray(data.orders)) {
           setServerOrders(data.orders);
         } else if (data.order) {
@@ -1451,8 +1464,8 @@ export function AdminPanel({
         } catch (err) {
           setErrorMessage(logFirestoreError(err, OperationType.UPDATE, `orders/${order.id}`));
         }
-      } else if (res.ok && data.ok) {
-        showToast(`Declined ${order.studentName} locally. Connect Vercel Sync above to update Vercel.`);
+      } else if (hasBackendApi && res.ok && data.ok) {
+        showToast(`Declined order from ${order.studentName}.`);
       } else {
         setErrorMessage(data.error || 'Could not reject order.');
       }
@@ -1566,12 +1579,12 @@ export function AdminPanel({
             ...savedSettings,
             updatedAt: serverTimestamp(),
           });
-          showToast('Storefront, custom domain & payment settings saved LIVE to khatushyamlearning.vercel.app!');
+          showToast('Storefront, custom domain & payment settings saved LIVE on App & Firebase!');
         } catch (err) {
           setErrorMessage(logFirestoreError(err, OperationType.WRITE, 'site_settings/global'));
         }
       } else {
-        showToast('Settings saved locally. Click "Connect Vercel Sync" above to push live to khatushyamlearning.vercel.app.');
+        showToast('Storefront & payment settings saved live in App!');
       }
     } catch {
       setErrorMessage('Server connection error while saving settings.');
@@ -1855,19 +1868,19 @@ export function AdminPanel({
           </div>
         </div>
 
-        {/* Live Vercel Sync Connection Bar (https://khatushyamlearning.vercel.app/) */}
+        {/* App Status & Optional Cloud Sync Bar */}
         <div
           className={`relative p-4 rounded-2xl hd-glass-surface border flex flex-col md:flex-row md:items-center justify-between gap-3 overflow-hidden ${
             user && isDbAdmin
               ? 'border-lime-400/50 shadow-[0_0_28px_-10px_rgba(74,222,128,0.38)]'
-              : 'border-amber-300/55 shadow-[0_0_28px_-10px_rgba(251,191,36,0.38)]'
+              : 'border-cyan-400/45 shadow-[0_0_28px_-10px_rgba(56,189,248,0.32)]'
           }`}
         >
           <span
             className={`pointer-events-none absolute inset-x-0 top-0 h-[2px] ${
               user && isDbAdmin
                 ? 'bg-gradient-to-r from-emerald-400 via-white to-lime-300'
-                : 'bg-gradient-to-r from-amber-300 via-pink-300 to-cyan-300'
+                : 'bg-gradient-to-r from-cyan-400 via-pink-300 to-lime-300'
             }`}
           />
           <div className="flex items-start gap-3 min-w-0">
@@ -1875,15 +1888,15 @@ export function AdminPanel({
               className={`mt-1 w-2.5 h-2.5 rounded-full shrink-0 ${
                 user && isDbAdmin
                   ? 'bg-lime-400 shadow-[0_0_12px_rgba(163,230,53,0.9)] animate-pulse'
-                  : 'bg-amber-300 shadow-[0_0_10px_rgba(252,211,77,0.8)]'
+                  : 'bg-cyan-300 shadow-[0_0_10px_rgba(56,189,248,0.8)] animate-pulse'
               }`}
             />
             <div className="min-w-0 space-y-0.5">
               <p className="text-xs font-extrabold text-white flex flex-wrap items-center gap-2">
                 <span>
                   {user && isDbAdmin
-                    ? 'Live Connected: khatushyamlearning.vercel.app'
-                    : 'Connect Vercel Live Sync (khatushyamlearning.vercel.app)'}
+                    ? 'App & Cloud Backup Live Connected'
+                    : 'App Server Live — Ready to Publish Batches'}
                 </span>
                 {user && isDbAdmin && (
                   <span className="text-[11px] font-mono text-lime-300">
@@ -1893,15 +1906,23 @@ export function AdminPanel({
               </p>
               <p className="text-[11px] text-zinc-300 leading-relaxed">
                 {user && isDbAdmin
-                  ? 'Every Batch, Offer, Payment Setting & Order Approval here updates https://khatushyamlearning.vercel.app/ immediately.'
+                  ? 'Every Batch, Offer, Payment Setting & Order Approval saves live to both this App and Firebase.'
                   : user && !isDbAdmin
-                    ? `Signed in as ${user.email}, which is not admin. Switch to ${BOOTSTRAPPED_ADMIN_EMAIL} so updates sync live to khatushyamlearning.vercel.app.`
-                    : `Click "Connect Vercel Sync (Google)" to open Google Sign-In in this browser and select ${BOOTSTRAPPED_ADMIN_EMAIL} (no request/OTP is sent to Gmail inbox).`}
+                    ? `Batches publish directly in this App. (Signed in as ${user.email}; switch to ${BOOTSTRAPPED_ADMIN_EMAIL} if you want optional Firebase backup.)`
+                    : 'Add batches, offers, QR & approve orders right here — everything goes live in this App immediately without Google login.'}
               </p>
             </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={onBackToStorefront}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-emerald-400 to-cyan-400 hover:brightness-105 text-zinc-950 text-xs font-extrabold shadow-[0_0_20px_-6px_rgba(52,211,153,0.6)] cursor-pointer"
+            >
+              <ExternalLink className="w-3.5 h-3.5" />
+              Open Live App
+            </button>
             {user && isDbAdmin ? (
               <>
                 <button
@@ -1911,7 +1932,7 @@ export function AdminPanel({
                   className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-300/45 text-xs font-bold text-cyan-200 cursor-pointer disabled:opacity-60"
                 >
                   <RefreshCw className={`w-3.5 h-3.5 ${syncingFirestore ? 'animate-spin' : ''}`} />
-                  {syncingFirestore ? 'Pulling...' : 'Pull from Vercel'}
+                  {syncingFirestore ? 'Pulling...' : 'Pull Cloud Batches'}
                 </button>
                 <button
                   type="button"
@@ -1920,53 +1941,24 @@ export function AdminPanel({
                   className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-emerald-400 to-lime-300 hover:brightness-105 text-zinc-950 text-xs font-extrabold shadow-[0_0_20px_-6px_rgba(74,222,128,0.65)] cursor-pointer disabled:opacity-60"
                 >
                   <Globe className={`w-3.5 h-3.5 ${pushingToVercel ? 'animate-spin' : ''}`} />
-                  {pushingToVercel ? 'Pushing...' : 'Push All to Vercel'}
+                  {pushingToVercel ? 'Pushing...' : 'Sync All to Cloud'}
                 </button>
               </>
             ) : (
-              <>
-                <button
-                  type="button"
-                  disabled={syncingFirestore}
-                  onClick={() => void handleSyncOldFirebaseBatches()}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/20 text-xs font-bold text-zinc-200 cursor-pointer disabled:opacity-60"
-                >
-                  <RefreshCw className={`w-3.5 h-3.5 ${syncingFirestore ? 'animate-spin' : ''}`} />
-                  {syncingFirestore ? 'Syncing...' : 'Pull Vercel Batches'}
-                </button>
-                <button
-                  type="button"
-                  disabled={connectingSync}
-                  onClick={() => void handleConnectVercelSync()}
-                  className={glowPrimaryBtnClass}
-                >
-                  <Globe className="w-3.5 h-3.5" />
-                  {connectingSync
-                    ? 'Connecting...'
-                    : user && !isDbAdmin
-                      ? 'Switch to Admin Gmail'
-                      : 'Connect Vercel Sync (Google)'}
-                </button>
-                <a
-                  href={typeof window !== 'undefined' ? window.location.href : '/ksl-admin-872'}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-cyan-300/45 bg-cyan-500/10 hover:bg-cyan-500/20 text-xs font-bold text-cyan-200"
-                >
-                  <ExternalLink className="w-3.5 h-3.5" />
-                  Open Admin in Chrome Tab
-                </a>
-              </>
+              <button
+                type="button"
+                disabled={connectingSync}
+                onClick={() => void handleConnectVercelSync()}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/20 text-xs font-bold text-zinc-200 cursor-pointer disabled:opacity-60"
+              >
+                <Globe className="w-3.5 h-3.5 text-pink-300" />
+                {connectingSync
+                  ? 'Connecting...'
+                  : user && !isDbAdmin
+                    ? 'Switch Admin Gmail'
+                    : 'Optional: Cloud Sync'}
+              </button>
             )}
-            <a
-              href="https://khatushyamlearning.vercel.app/"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-pink-300/45 bg-pink-500/10 hover:bg-pink-500/20 text-xs font-bold text-pink-200"
-            >
-              <ExternalLink className="w-3.5 h-3.5" />
-              Open Vercel
-            </a>
           </div>
         </div>
 
